@@ -51,6 +51,6 @@ El Gateway valida el emisor `http://localhost:8080/realms/SaberPro` y obtiene la
 
 El cliente `security` usa el flujo de credenciales directas para este inicio de sesión local. La UI envía la solicitud de token al Gateway, que la reenvía a Keycloak para evitar depender de CORS configurado en el cliente público. El panel **Usuarios** sincroniza alta, correo, rol, contraseña y desactivación entre MCUser y Keycloak; las contraseñas de usuarios existentes no se reemplazan durante el arranque.
 
-## Informe de reparación
+## Dato importante
 
-Consulta [INFORME-REPARACION.md](./INFORME-REPARACION.md) para el diagnóstico de los fallos, sus causas, los cambios realizados y las comprobaciones ejecutadas.
+Con la conexión a Keycloak los modelos C4 quedaron desactualizados
