@@ -8,6 +8,7 @@ import java.util.UUID;
 public interface IUserRepositoryPort {
     clsUser opSave(clsUser prmUser);
     Optional<clsUser> opFindById(UUID prmId);
+    Optional<clsUser> opFindByIdentityId(UUID prmIdentityId);
     Optional<clsUser> opFindByUsername(String prmUsername);
     List<clsUser> opFindAll();
     boolean opExistsByUsername(String prmUsername);

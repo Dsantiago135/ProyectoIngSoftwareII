@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 8086
 spring:
   application:
     name: mc-messaging
@@ -15,7 +15,6 @@ spring:
           initial-interval: 1s
           multiplier: 2
           max-interval: 5s
-          max-attempts: 3
         default-requeue-rejected: false
   mail:
     host: ${SMTP_HOST:localhost}

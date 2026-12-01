@@ -6,5 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SpringDataUserRepository extends JpaRepository<clsUserEntity, UUID> {
     Optional<clsUserEntity> findByUsername(String username);
+    Optional<clsUserEntity> findByIdentityId(UUID identityId);
     boolean existsByUsername(String username);
 }

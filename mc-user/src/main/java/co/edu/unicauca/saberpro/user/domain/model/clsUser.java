@@ -5,6 +5,7 @@ import java.util.UUID;
 
 public final class clsUser {
     private final UUID attId;
+    private UUID attIdentityId;
     private final String attUsername;
     private String attPasswordHash;
     private String attEmail;
@@ -12,9 +13,10 @@ public final class clsUser {
     private boolean attActive;
     private final Instant attCreatedAt;
 
-    private clsUser(UUID prmId, String prmUsername, String prmPasswordHash, String prmEmail,
+    private clsUser(UUID prmId, UUID prmIdentityId, String prmUsername, String prmPasswordHash, String prmEmail,
                     enmRole prmRole, boolean prmActive, Instant prmCreatedAt) {
         attId = prmId;
+        attIdentityId = prmIdentityId;
         attUsername = prmUsername;
         attPasswordHash = prmPasswordHash;
         attEmail = prmEmail;
@@ -23,15 +25,18 @@ public final class clsUser {
         attCreatedAt = prmCreatedAt;
     }
 
-    public static clsUser opCreate(String prmUsername, String prmPasswordHash, String prmEmail, enmRole prmRole) {
-        return new clsUser(UUID.randomUUID(), prmUsername, prmPasswordHash, prmEmail, prmRole, true, Instant.now());
+    public static clsUser opCreate(UUID prmId, String prmUsername, String prmPasswordHash, String prmEmail,
+                                   enmRole prmRole) {
+        return new clsUser(prmId, null, prmUsername, prmPasswordHash, prmEmail, prmRole, true, Instant.now());
     }
 
-    public static clsUser opRebuild(UUID prmId, String prmUsername, String prmPasswordHash, String prmEmail,
+    public static clsUser opRebuild(UUID prmId, UUID prmIdentityId, String prmUsername, String prmPasswordHash, String prmEmail,
                                     enmRole prmRole, boolean prmActive, Instant prmCreatedAt) {
-        return new clsUser(prmId, prmUsername, prmPasswordHash, prmEmail, prmRole, prmActive, prmCreatedAt);
+        return new clsUser(prmId, prmIdentityId, prmUsername, prmPasswordHash, prmEmail, prmRole, prmActive, prmCreatedAt);
     }
 
+    public void opSetIdentityId(UUID prmIdentityId) { attIdentityId = prmIdentityId; }
+    public void opActivate() { attActive = true; }
     public void opUpdate(String prmEmail, enmRole prmRole, String prmPasswordHash) {
         attEmail = prmEmail;
         attRole = prmRole;
@@ -42,6 +47,7 @@ public final class clsUser {
 
     public void opDeactivate() { attActive = false; }
     public UUID getId() { return attId; }
+    public UUID getIdentityId() { return attIdentityId; }
     public String getUsername() { return attUsername; }
     public String getPasswordHash() { return attPasswordHash; }
     public String getEmail() { return attEmail; }

@@ -15,16 +15,17 @@ public class clsUserJpaAdapter implements IUserRepositoryPort {
 
     @Override
     public clsUser opSave(clsUser prmUser) {
-        return opToDomain(attRepository.save(new clsUserEntity(prmUser.getId(), prmUser.getUsername(),
+        return opToDomain(attRepository.save(new clsUserEntity(prmUser.getId(), prmUser.getIdentityId(), prmUser.getUsername(),
                 prmUser.getPasswordHash(), prmUser.getEmail(), prmUser.getRole(), prmUser.isActive(), prmUser.getCreatedAt())));
     }
     @Override public Optional<clsUser> opFindById(UUID prmId) { return attRepository.findById(prmId).map(this::opToDomain); }
+    @Override public Optional<clsUser> opFindByIdentityId(UUID prmIdentityId) { return attRepository.findByIdentityId(prmIdentityId).map(this::opToDomain); }
     @Override public Optional<clsUser> opFindByUsername(String prmUsername) { return attRepository.findByUsername(prmUsername).map(this::opToDomain); }
     @Override public List<clsUser> opFindAll() { return attRepository.findAll().stream().map(this::opToDomain).toList(); }
     @Override public boolean opExistsByUsername(String prmUsername) { return attRepository.existsByUsername(prmUsername); }
 
     private clsUser opToDomain(clsUserEntity prmEntity) {
-        return clsUser.opRebuild(prmEntity.getId(), prmEntity.getUsername(), prmEntity.getPasswordHash(),
+        return clsUser.opRebuild(prmEntity.getId(), prmEntity.getIdentityId(), prmEntity.getUsername(), prmEntity.getPasswordHash(),
                 prmEntity.getEmail(), prmEntity.getRole(), prmEntity.isActive(), prmEntity.getCreatedAt());
     }
 }
