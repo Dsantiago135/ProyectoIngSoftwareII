@@ -27,7 +27,7 @@ spring:
 messaging:
   sender: ${EMAIL_FROM:no-reply@saberpro.local}
 services:
-  mc-user: ${MCUSER_URL:http://mc-user:8080}
+  mc-user: ${MCUSER_URL:http://mc-user:8082}
 management:
   endpoints:
     web:

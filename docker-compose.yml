@@ -64,7 +64,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/DB_REVIEW
       DB_USERNAME: mcreview
       DB_PASSWORD: ${MCREVIEW_DB_PASSWORD:-mcreview-dev}
-      MCQUESTION_URL: http://mc-question:8080
+      MCQUESTION_URL: http://mc-question:8083
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-saberpro}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-saberpro-dev}
@@ -97,7 +97,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-saberpro}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-saberpro-dev}
-      MCUSER_URL: http://mc-user:8080
+      MCUSER_URL: http://mc-user:8082
       SMTP_HOST: ${SMTP_HOST:-localhost}
       SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

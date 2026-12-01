@@ -39,14 +39,18 @@ La aplicación usa el contenedor Keycloak existente en `http://localhost:8080`; 
    docker compose up --build -d
    ```
 
-8. Sirve la interfaz en otra terminal de PowerShell:
+8. Sirve la interfaz en otra terminal de PowerShell. Usa el iniciador, que permite ejecutar el servidor aunque la política local bloquee scripts:
 
    ```powershell
-   .\ui\serve.ps1
+   .\ui\serve.cmd
    ```
 
-9. Abre [http://localhost:5500](http://localhost:5500) e inicia sesión con el administrador de `.env`. El Gateway queda disponible en `http://localhost:8081`.
+9. Abre [http://localhost:5500](http://localhost:5500) e inicia sesión con el nombre de usuario y contraseña de una cuenta activa de Keycloak que tenga asignado al menos uno de los roles de aplicación (`ADMIN`, `AUTHOR`, `REVIEWER`, `STUDENT` o `TEACHER`). No es necesario que la cuenta sea la semilla `SABERPRO_ADMIN` de `.env`. El Gateway queda disponible en `http://localhost:8081`.
 
 El Gateway valida el emisor `http://localhost:8080/realms/SaberPro` y obtiene las claves desde `http://keycloak:8080` dentro de la red Docker. Si cambias el nombre del realm o la red, actualiza `KEYCLOAK_ISSUER` y `KEYCLOAK_JWKS_URI` en `.env`.
 
 El cliente `security` usa el flujo de credenciales directas para este inicio de sesión local. La UI envía la solicitud de token al Gateway, que la reenvía a Keycloak para evitar depender de CORS configurado en el cliente público. El panel **Usuarios** sincroniza alta, correo, rol, contraseña y desactivación entre MCUser y Keycloak; las contraseñas de usuarios existentes no se reemplazan durante el arranque.
+
+## Informe de reparación
+
+Consulta [INFORME-REPARACION.md](./INFORME-REPARACION.md) para el diagnóstico de los fallos, sus causas, los cambios realizados y las comprobaciones ejecutadas.
