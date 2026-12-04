@@ -1,0 +1,59 @@
+@startuml C3-mc-question
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de MCQuestion
+' Arquitectura de puertos y adaptadores (hexagonal).
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes de MCQuestion · puertos y adaptadores (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddRelTag("smtp", $textColor="#6a1b9a", $lineColor="#6a1b9a", $lineStyle=DashedLine())
+AddElementTag("port",    $bgColor="#b7791f", $fontColor="#ffffff", $borderColor="#7a5213")
+AddElementTag("adapter", $bgColor="#2b6cb0", $fontColor="#ffffff", $borderColor="#1a4a80")
+AddElementTag("domain",  $bgColor="#2f855a", $fontColor="#ffffff", $borderColor="#1c5c3a")
+AddElementTag("app",     $bgColor="#6b46c1", $fontColor="#ffffff", $borderColor="#45298a")
+
+Container(gw, "API Gateway", "Spring Cloud Gateway", "Reenvía /api/questions con X-User-Id")
+Container(rv, "MCReview", "Spring Boot", "GET /api/questions/{id} y PATCH /{id}/status (red interna)")
+ContainerDb(db, "DB_QUESTION", "PostgreSQL 18", "Preguntas")
+ContainerQueue(mq, "RabbitMQ", "exchange app.events", "auditable.question.*")
+
+Container_Boundary(mcq, "MCQuestion · :8083") {
+    Boundary(infra_in, "Infraestructura · adaptadores de entrada") {
+        Component(rest, "QuestionRestController", "Spring MVC", "POST /api/questions, GET /{id}, POST /{id}/submit, PATCH /{id}/status.", $tags="adapter")
+        Component(exh, "ApiExceptionHandler", "@RestControllerAdvice", "Traduce excepciones de dominio a 400/403/404/409.", $tags="adapter")
+    }
+    Boundary(application, "Aplicación") {
+        Component(inport, "IQuestionUseCase", "Puerto de entrada", "opCreate, opFindById, opSubmit, opChangeStatus.", $tags="port")
+        Component(service, "clsQuestionService", "Servicio de aplicación", "Crea preguntas, las envía a revisión, cambia estado y publica eventos de auditoría.", $tags="app")
+    }
+    Boundary(domain, "Dominio") {
+        Component(model, "clsQuestion · clsQuestionDraft · clsAuditEvent", "Modelo de dominio", "Invariantes (4 distractores distintos, frases prohibidas) y máquina de estados.", $tags="domain")
+        Component(outrepo, "IQuestionRepositoryPort", "Puerto de salida", "Persistencia de preguntas.", $tags="port")
+        Component(outevt, "IEventPublisherPort", "Puerto de salida", "Publicación de eventos de auditoría.", $tags="port")
+    }
+    Boundary(infra_out, "Infraestructura · adaptadores de salida") {
+        Component(jpa, "clsQuestionJpaAdapter", "Spring Data JPA", "Implementa IQuestionRepositoryPort sobre clsQuestionEntity.", $tags="adapter")
+        Component(rabbit, "clsRabbitAdapter", "RabbitTemplate", "Implementa IEventPublisherPort.", $tags="adapter")
+    }
+    Component(cfg, "QuestionConfiguration · QuestionRabbitTopologyConfiguration", "Raíz de composición", "Cablea puertos con adaptadores y declara el exchange.", $tags="app")
+}
+
+Rel(gw, rest, "REST + X-User-Id", "HTTP", $tags="http")
+Rel(rv, rest, "Consulta y cambia estado", "HTTP", $tags="http")
+Rel(exh, rest, "Maneja errores de", "")
+Rel(rest, inport, "Invoca", "")
+Rel(inport, service, "Implementado por", "")
+Rel(service, model, "Usa", "")
+Rel(service, outrepo, "Usa", "")
+Rel(service, outevt, "Usa", "")
+Rel(jpa, outrepo, "Implementa", "")
+Rel(rabbit, outevt, "Implementa", "")
+Rel(cfg, service, "Instancia e inyecta puertos", "")
+Rel(jpa, db, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(rabbit, mq, "Publica eventos", "AMQP", $tags="amqp")
+@enduml

@@ -1,0 +1,55 @@
+@startuml C3-mc-messaging
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de MCMessaging
+' Arquitectura de puertos y adaptadores (hexagonal).
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes de MCMessaging · puertos y adaptadores (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddRelTag("smtp", $textColor="#6a1b9a", $lineColor="#6a1b9a", $lineStyle=DashedLine())
+AddElementTag("port",    $bgColor="#b7791f", $fontColor="#ffffff", $borderColor="#7a5213")
+AddElementTag("adapter", $bgColor="#2b6cb0", $fontColor="#ffffff", $borderColor="#1a4a80")
+AddElementTag("domain",  $bgColor="#2f855a", $fontColor="#ffffff", $borderColor="#1c5c3a")
+AddElementTag("app",     $bgColor="#6b46c1", $fontColor="#ffffff", $borderColor="#45298a")
+
+Container(usr, "MCUser", "Spring Boot", "GET /internal/users/{id}/email")
+System_Ext(smtp, "Servidor SMTP", "SMTP_HOST / SMTP_PORT")
+ContainerQueue(mq, "RabbitMQ", "exchange app.events", "messaging.queue ← auditable.aviso.# · DLQ messaging.dead")
+
+Container_Boundary(mcm, "MCMessaging · :8086 (sin base de datos)") {
+    Boundary(infra_in, "Infraestructura · adaptadores de entrada") {
+        Component(listener, "clsMessagingEventListener", "@RabbitListener", "Consume messaging.queue; el JSON inválido va a la DLQ. Reintentos con espera creciente.", $tags="adapter")
+    }
+    Boundary(application, "Aplicación") {
+        Component(inport, "ISendNotificationUseCase", "Puerto de entrada", "opSend(evento).", $tags="port")
+        Component(service, "clsNotificationService", "Servicio de aplicación", "Resuelve el destinatario, elige la plantilla en español y entrega el correo.", $tags="app")
+    }
+    Boundary(domain, "Dominio") {
+        Component(model, "clsEmailMessage · rqtEmailEvent · clsNotificationException", "Modelo de dominio", "Mensaje de correo y evento de aviso.", $tags="domain")
+        Component(outmail, "IEmailSenderPort", "Puerto de salida", "Entrega de un correo al proveedor.", $tags="port")
+        Component(outlook, "IRecipientLookupPort", "Puerto de salida", "Obtiene el correo del usuario.", $tags="port")
+    }
+    Boundary(infra_out, "Infraestructura · adaptadores de salida") {
+        Component(mail, "clsEmailSenderAdapter", "JavaMailSender", "Implementa IEmailSenderPort por SMTP.", $tags="adapter")
+        Component(userrest, "clsUserRestAdapter", "RestClient", "Implementa IRecipientLookupPort llamando a MCUser.", $tags="adapter")
+    }
+    Component(cfg, "MessagingConfiguration · MessagingRabbitTopologyConfiguration", "Raíz de composición", "Cablea puertos y declara messaging.queue, messaging.dead y sus bindings.", $tags="app")
+}
+
+Rel(mq, listener, "Entrega avisos", "AMQP", $tags="amqp")
+Rel(listener, inport, "Invoca", "")
+Rel(inport, service, "Implementado por", "")
+Rel(service, model, "Usa", "")
+Rel(service, outmail, "Usa", "")
+Rel(service, outlook, "Usa", "")
+Rel(mail, outmail, "Implementa", "")
+Rel(userrest, outlook, "Implementa", "")
+Rel(cfg, service, "Instancia e inyecta puertos", "")
+Rel(mail, smtp, "Envía correos", "SMTP", $tags="smtp")
+Rel(userrest, usr, "Consulta el correo", "REST", $tags="http")
+@enduml

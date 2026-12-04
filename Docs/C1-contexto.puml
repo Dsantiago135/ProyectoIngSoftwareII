@@ -1,0 +1,33 @@
+@startuml C1-contexto
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 1: Contexto del sistema
+' Render: java -jar plantuml.jar C1-contexto.puml  (usa la stdlib C4 de PlantUML)
+' =====================================================================
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Diagrama de contexto (C1)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("smtp", $textColor="#6a1b9a", $lineColor="#6a1b9a", $lineStyle=DashedLine())
+
+Person(admin,    "ADMIN",    "Administra usuarios y consulta la auditoría. Publica y archiva preguntas.")
+Person(author,   "AUTHOR",   "Crea preguntas y las envía a revisión.")
+Person(reviewer, "REVIEWER", "Califica preguntas (aprobar / rechazar).")
+Person(teacher,  "TEACHER",  "Consulta preguntas del banco.")
+Person(student,  "STUDENT",  "Usuario final del banco de preguntas.")
+
+System(saberpro, "Saber Pro", "Banco de preguntas con flujo de autoría, revisión doble, publicación, auditoría y notificaciones. Aplicación de microservicios en Docker.")
+
+System_Ext(keycloak, "Keycloak", "Proveedor de identidad OIDC. Autentica usuarios, emite JWT y administra roles de realm (realm SaberPro).")
+System_Ext(smtp, "Servidor SMTP", "Proveedor de correo que entrega las notificaciones a los usuarios.")
+
+Rel(admin,    saberpro, "Usa", "HTTPS / REST + JWT", $tags="http")
+Rel(author,   saberpro, "Usa", "HTTPS / REST + JWT", $tags="http")
+Rel(reviewer, saberpro, "Usa", "HTTPS / REST + JWT", $tags="http")
+Rel(teacher,  saberpro, "Usa", "HTTPS / REST + JWT", $tags="http")
+Rel(student,  saberpro, "Usa", "HTTPS / REST + JWT", $tags="http")
+
+Rel(saberpro, keycloak, "Obtiene tokens (login), valida firmas (JWKS) y provisiona usuarios/roles", "HTTP / OIDC + Admin REST", $tags="http")
+Rel(saberpro, smtp, "Envía correos de notificación", "SMTP", $tags="smtp")
+@enduml

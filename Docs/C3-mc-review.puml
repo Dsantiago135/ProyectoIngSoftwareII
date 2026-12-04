@@ -1,0 +1,60 @@
+@startuml C3-mc-review
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de MCReview
+' Puertos y adaptadores con un cliente HTTP saliente hacia MCQuestion.
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes de MCReview · puertos y adaptadores (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddElementTag("port",    $bgColor="#b7791f", $fontColor="#ffffff", $borderColor="#7a5213")
+AddElementTag("adapter", $bgColor="#2b6cb0", $fontColor="#ffffff", $borderColor="#1a4a80")
+AddElementTag("domain",  $bgColor="#2f855a", $fontColor="#ffffff", $borderColor="#1c5c3a")
+AddElementTag("app",     $bgColor="#6b46c1", $fontColor="#ffffff", $borderColor="#45298a")
+
+Container(gw, "API Gateway", "Spring Cloud Gateway", "Reenvía /api/reviews con X-User-Id y X-User-Role")
+Container(mcq, "MCQuestion", "Spring Boot", "GET /api/questions/{id} · PATCH /api/questions/{id}/status (solo red interna)")
+ContainerDb(db, "DB_REVIEW", "PostgreSQL 18", "Tabla reviews (única por pregunta y revisor)")
+ContainerQueue(mq, "RabbitMQ", "exchange app.events", "auditable.review.* y auditable.aviso.*")
+
+Container_Boundary(mcreview, "MCReview · :8084") {
+    Boundary(infra_in, "Infraestructura · adaptadores de entrada") {
+        Component(rest, "ReviewRestController", "Spring MVC", "POST /api/reviews, GET /api/reviews, GET /api/reviews/{id}.", $tags="adapter")
+    }
+    Boundary(application, "Aplicación") {
+        Component(inport, "IReviewUseCase", "Puerto de entrada", "opCreate, opFindById, opFindByQuestionId.", $tags="port")
+        Component(service, "clsReviewService", "Servicio de aplicación", "Reglas: el autor no revisa su pregunta, una decisión por revisor, dos revisiones por pregunta; decide APROBADA/RECHAZADA.", $tags="app")
+    }
+    Boundary(domain, "Dominio") {
+        Component(model, "clsReview · enmDecision · clsQuestionSummary", "Modelo de dominio", "Revisión inmutable y resumen de pregunta.", $tags="domain")
+        Component(outrepo, "IReviewRepositoryPort", "Puerto de salida", "Persistencia de revisiones.", $tags="port")
+        Component(outq, "IQuestionClientPort", "Puerto de salida", "Consultar pregunta y cambiar su estado.", $tags="port")
+        Component(outevt, "IEventPublisherPort", "Puerto de salida", "Auditoría y aviso al autor.", $tags="port")
+    }
+    Boundary(infra_out, "Infraestructura · adaptadores de salida") {
+        Component(jpa, "clsReviewJpaAdapter", "Spring Data JPA", "Implementa IReviewRepositoryPort.", $tags="adapter")
+        Component(qrest, "clsQuestionRestAdapter", "RestClient", "Implementa IQuestionClientPort. Traduce errores HTTP a 404/502.", $tags="adapter")
+        Component(rabbit, "clsRabbitAdapter", "RabbitTemplate", "Implementa IEventPublisherPort.", $tags="adapter")
+    }
+    Component(cfg, "ReviewConfiguration", "Raíz de composición", "Cablea puertos con adaptadores.", $tags="app")
+}
+
+Rel(gw, rest, "REST + X-User-Id + X-User-Role", "HTTP", $tags="http")
+Rel(rest, inport, "Invoca", "")
+Rel(inport, service, "Implementado por", "")
+Rel(service, model, "Usa", "")
+Rel(service, outrepo, "Usa", "")
+Rel(service, outq, "Usa", "")
+Rel(service, outevt, "Usa", "")
+Rel(jpa, outrepo, "Implementa", "")
+Rel(qrest, outq, "Implementa", "")
+Rel(rabbit, outevt, "Implementa", "")
+Rel(cfg, service, "Instancia e inyecta puertos", "")
+Rel(jpa, db, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(qrest, mcq, "Consulta y cambia estado", "REST síncrono", $tags="http")
+Rel(rabbit, mq, "Publica eventos", "AMQP", $tags="amqp")
+@enduml

@@ -1,0 +1,66 @@
+@startuml C2-contenedores
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 2: Contenedores
+' Leyenda de líneas (igual que el modelo anterior):
+'   verde = HTTP/REST · blanco = JPA/JDBC · azul = AMQP (RabbitMQ) · morado = SMTP
+' =====================================================================
+!include <C4/C4_Container>
+
+LAYOUT_WITH_LEGEND()
+skinparam backgroundColor #FFFFFF
+title Saber Pro - Diagrama de contenedores (C2)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddRelTag("smtp", $textColor="#6a1b9a", $lineColor="#6a1b9a", $lineStyle=DashedLine())
+AddElementTag("ms", $shape=EightSidedShape(), $bgColor="#1f7fb5", $fontColor="#ffffff", $borderColor="#14587f")
+
+Person(user, "Usuario", "ADMIN, AUTHOR, REVIEWER, TEACHER y STUDENT")
+
+System_Ext(keycloak, "Keycloak", "IdP OIDC externo (realm SaberPro, http://localhost:8080). Clientes: security (público) y saberpro-admin (confidencial, service account).")
+System_Ext(smtp, "Servidor SMTP", "Entrega de correo (SMTP_HOST / SMTP_PORT).")
+
+System_Boundary(app, "Aplicación Saber Pro (Docker Compose · red saberpro-net)") {
+    Container(ui, "UI Web", "HTML + JS (módulos ES), servido en :5500", "SPA estática. Hace login contra el Gateway y consume la API con Bearer JWT.")
+    Container(gw, "API Gateway", "Spring Cloud Gateway (WebFlux) + Spring Security Resource Server · :8081", "Único punto de entrada. Valida JWT (JWKS de Keycloak), autoriza por rol, sanea y propaga X-User-Id / X-User-Role, CORS y proxy del token endpoint.", $tags="ms")
+
+    Container(mcuser, "MCUser", "Spring Boot · Puertos y adaptadores · :8082", "Gestión de usuarios. Sincroniza alta, rol, clave y desactivación con Keycloak.", $tags="ms")
+    Container(mcquestion, "MCQuestion", "Spring Boot · Puertos y adaptadores · :8083", "Banco de preguntas y su máquina de estados.", $tags="ms")
+    Container(mcreview, "MCReview", "Spring Boot · Puertos y adaptadores · :8084", "Revisiones (2 por pregunta) y decisión final.", $tags="ms")
+    Container(mcaudit, "MCAudit", "Spring Boot · Puertos y adaptadores · :8085", "Registro inmutable de auditoría (solo inserción y consulta).", $tags="ms")
+    Container(mcmsg, "MCMessaging", "Spring Boot · Puertos y adaptadores · :8086", "Convierte avisos en correos electrónicos.", $tags="ms")
+
+    ContainerQueue(mq, "RabbitMQ", "RabbitMQ 4 · exchange app.events (topic) · AMQP :5672, UI :15672", "Colas audit.queue y messaging.queue con DLQ (app.dead).")
+
+    ContainerDb(dbuser, "DB_USER", "PostgreSQL 18", "Usuarios")
+    ContainerDb(dbquestion, "DB_QUESTION", "PostgreSQL 18", "Preguntas")
+    ContainerDb(dbreview, "DB_REVIEW", "PostgreSQL 18", "Revisiones")
+    ContainerDb(dbaudit, "DB_AUDIT", "PostgreSQL 18", "Auditoría")
+}
+
+Rel(user, ui, "Abre la interfaz", "HTTP :5500", $tags="http")
+Rel(ui, gw, "Llamadas API con Bearer JWT; login vía /auth/...", "HTTP/REST :8081", $tags="http")
+Rel(gw, keycloak, "Proxy del token endpoint; descarga de claves JWKS", "HTTP/OIDC", $tags="http")
+
+Rel(gw, mcuser, "Rutas /api/users (solo ADMIN)", "REST", $tags="http")
+Rel(gw, mcquestion, "Rutas /api/questions", "REST", $tags="http")
+Rel(gw, mcreview, "Rutas /api/reviews", "REST", $tags="http")
+Rel(gw, mcaudit, "GET /api/audit (solo ADMIN)", "REST", $tags="http")
+
+Rel(mcuser, keycloak, "Crea/actualiza/desactiva usuarios y roles (client_credentials)", "Keycloak Admin REST", $tags="http")
+Rel(mcreview, mcquestion, "Consulta pregunta y cambia su estado (red interna)", "REST síncrono", $tags="http")
+Rel(mcmsg, mcuser, "Resuelve el correo del destinatario (/internal/users/{id}/email)", "REST", $tags="http")
+
+Rel(mcuser, mq, "Publica auditable.* y auditable.aviso.*", "AMQP", $tags="amqp")
+Rel(mcquestion, mq, "Publica auditable.question.*", "AMQP", $tags="amqp")
+Rel(mcreview, mq, "Publica auditable.review.* y avisos", "AMQP", $tags="amqp")
+Rel(mq, mcaudit, "audit.queue ← auditable.#", "AMQP", $tags="amqp")
+Rel(mq, mcmsg, "messaging.queue ← auditable.aviso.#", "AMQP", $tags="amqp")
+
+Rel(mcuser, dbuser, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(mcquestion, dbquestion, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(mcreview, dbreview, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(mcaudit, dbaudit, "Inserta/consulta", "JPA / JDBC", $tags="jpa")
+Rel(mcmsg, smtp, "Envía correos", "SMTP", $tags="smtp")
+@enduml
