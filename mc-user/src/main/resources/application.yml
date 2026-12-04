@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 8082
 spring:
   application:
     name: mc-user
@@ -16,17 +16,17 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:saberpro}
     password: ${RABBITMQ_PASSWORD:saberpro-dev}
-security:
-  jwt:
-    private-key: ${JWT_PRIVATE_KEY:/run/secrets/jwt/private.pem}
-    public-key: ${JWT_PUBLIC_KEY:/run/secrets/jwt/public.pem}
-    issuer: ${JWT_ISSUER:saberpro-user}
-    lifetime: PT24H
 bootstrap:
   admin:
     username: ${SABERPRO_ADMIN_USERNAME:}
     password: ${SABERPRO_ADMIN_PASSWORD:}
     email: ${SABERPRO_ADMIN_EMAIL:}
+keycloak:
+  admin:
+    base-url: ${KEYCLOAK_ADMIN_BASE_URL:http://localhost:8080}
+    realm: ${KEYCLOAK_ADMIN_REALM:SaberPro}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:saberpro-admin}
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:}
 messaging:
   exchange: ${RABBITMQ_EXCHANGE:app.events}
 management:

@@ -1,0 +1,57 @@
+@startuml C3-mc-audit
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de MCAudit
+' Arquitectura de puertos y adaptadores (hexagonal).
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes de MCAudit · puertos y adaptadores (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddRelTag("smtp", $textColor="#6a1b9a", $lineColor="#6a1b9a", $lineStyle=DashedLine())
+AddElementTag("port",    $bgColor="#b7791f", $fontColor="#ffffff", $borderColor="#7a5213")
+AddElementTag("adapter", $bgColor="#2b6cb0", $fontColor="#ffffff", $borderColor="#1a4a80")
+AddElementTag("domain",  $bgColor="#2f855a", $fontColor="#ffffff", $borderColor="#1c5c3a")
+AddElementTag("app",     $bgColor="#6b46c1", $fontColor="#ffffff", $borderColor="#45298a")
+
+Container(gw, "API Gateway", "Spring Cloud Gateway", "Reenvía GET /api/audit (solo ADMIN)")
+ContainerDb(db, "DB_AUDIT", "PostgreSQL 18", "Tabla audit_records")
+ContainerQueue(mq, "RabbitMQ", "exchange app.events", "audit.queue ← auditable.# · DLQ audit.dead")
+
+Container_Boundary(mca, "MCAudit · :8085") {
+    Boundary(infra_in, "Infraestructura · adaptadores de entrada") {
+        Component(rest, "AuditRestController", "Spring MVC", "GET /api/audit (filtros y paginación) y GET /api/audit/{id}. Solo lectura.", $tags="adapter")
+        Component(listener, "clsAuditEventListener", "@RabbitListener", "Consume audit.queue, valida el JSON y rechaza (sin reencolar) los eventos inválidos hacia la DLQ.", $tags="adapter")
+        Component(exh, "ApiExceptionHandler", "@RestControllerAdvice", "Traduce clsAuditException a HTTP.", $tags="adapter")
+    }
+    Boundary(application, "Aplicación") {
+        Component(inrec, "IRecordAuditUseCase", "Puerto de entrada", "opRecord(evento).", $tags="port")
+        Component(inq, "IQueryAuditUseCase", "Puerto de entrada", "opSearch, opFindById.", $tags="port")
+        Component(service, "clsAuditService", "Servicio de aplicación", "Registra de forma idempotente (por eventId) y consulta.", $tags="app")
+    }
+    Boundary(domain, "Dominio") {
+        Component(model, "clsAuditRecord · rqtAuditEvent · rqtAuditFilter · rpsPage", "Modelo de dominio", "Registro inmutable de auditoría.", $tags="domain")
+        Component(outrepo, "IAuditRepositoryPort", "Puerto de salida", "Solo insertar y consultar; sin actualizar ni borrar.", $tags="port")
+    }
+    Boundary(infra_out, "Infraestructura · adaptadores de salida") {
+        Component(jpa, "clsAuditJpaAdapter", "Spring Data JPA", "Implementa IAuditRepositoryPort sobre clsAuditEntity (eventId único).", $tags="adapter")
+    }
+    Component(cfg, "AuditConfiguration · AuditRabbitTopologyConfiguration", "Raíz de composición", "Cablea puertos y declara audit.queue, audit.dead y sus bindings.", $tags="app")
+}
+
+Rel(gw, rest, "GET + X-User-Id", "HTTP", $tags="http")
+Rel(mq, listener, "Entrega eventos", "AMQP", $tags="amqp")
+Rel(exh, rest, "Maneja errores de", "")
+Rel(rest, inq, "Invoca", "")
+Rel(listener, inrec, "Invoca", "")
+Rel(inrec, service, "Implementado por", "")
+Rel(inq, service, "Implementado por", "")
+Rel(service, model, "Usa", "")
+Rel(service, outrepo, "Usa", "")
+Rel(jpa, outrepo, "Implementa", "")
+Rel(cfg, service, "Instancia e inyecta puertos", "")
+Rel(jpa, db, "Inserta/consulta", "JPA / JDBC", $tags="jpa")
+@enduml

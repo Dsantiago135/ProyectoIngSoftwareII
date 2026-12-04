@@ -3,7 +3,6 @@ package co.edu.unicauca.saberpro.user.infrastructure.adapter.in.web;
 import co.edu.unicauca.saberpro.user.domain.model.enmRole;
 import co.edu.unicauca.saberpro.user.domain.ports.inbound.IUserUseCase;
 import co.edu.unicauca.saberpro.user.domain.ports.inbound.IUserUseCase.rpsUser;
-import co.edu.unicauca.saberpro.user.domain.ports.outbound.ITokenPort.rpsToken;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -22,11 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserRestController {
     private final IUserUseCase attUserUseCase;
     public UserRestController(IUserUseCase prmUserUseCase) { attUserUseCase = prmUserUseCase; }
-
-    @PostMapping("/api/auth/login")
-    public rpsToken opLogin(@RequestBody rqtLogin prmRequest) {
-        return attUserUseCase.opLogin(new IUserUseCase.rqtLogin(prmRequest.username(), prmRequest.password()));
-    }
 
     @PostMapping("/api/users")
     @ResponseStatus(HttpStatus.CREATED)
@@ -62,7 +56,6 @@ public class UserRestController {
     }
 
     //responses y request//
-    public record rqtLogin(String username, String password) { }
     public record rqtUser(String username, String password, String email, enmRole role) { }
     public record rpsRecipientEmail(String email) { }
 }

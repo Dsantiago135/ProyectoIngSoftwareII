@@ -1,0 +1,69 @@
+@startuml C3-mc-user
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de MCUser
+' Arquitectura de puertos y adaptadores (hexagonal).
+' El dominio y la aplicación no importan nada de Spring, JPA, RabbitMQ ni Keycloak.
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes de MCUser · puertos y adaptadores (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddRelTag("jpa",  $textColor="#555555", $lineColor="#555555")
+AddRelTag("amqp", $textColor="#1565c0", $lineColor="#1565c0", $lineStyle=DashedLine())
+AddElementTag("port",    $bgColor="#b7791f", $fontColor="#ffffff", $borderColor="#7a5213")
+AddElementTag("adapter", $bgColor="#2b6cb0", $fontColor="#ffffff", $borderColor="#1a4a80")
+AddElementTag("domain",  $bgColor="#2f855a", $fontColor="#ffffff", $borderColor="#1c5c3a")
+AddElementTag("app",     $bgColor="#6b46c1", $fontColor="#ffffff", $borderColor="#45298a")
+
+Container(gw, "API Gateway", "Spring Cloud Gateway", "Reenvía /api/users con X-User-Id")
+Container(msg, "MCMessaging", "Spring Boot", "Consulta /internal/users/{id}/email")
+System_Ext(keycloak, "Keycloak", "Admin REST · client saberpro-admin")
+ContainerDb(db, "DB_USER", "PostgreSQL 18", "Tabla users")
+ContainerQueue(mq, "RabbitMQ", "exchange app.events", "auditable.* y auditable.aviso.*")
+
+Container_Boundary(mcuser, "MCUser · :8082") {
+    Boundary(infra_in, "Infraestructura · adaptadores de entrada") {
+        Component(rest, "UserRestController", "Spring MVC", "POST/GET/PUT /api/users, PATCH /{id}/deactivate, GET /internal/users/{id}/email.", $tags="adapter")
+        Component(exh, "ApiExceptionHandler", "@RestControllerAdvice", "Traduce clsUserException a respuestas HTTP.", $tags="adapter")
+    }
+    Boundary(application, "Aplicación") {
+        Component(inport, "IUserUseCase", "Puerto de entrada", "opRegister, opUpdate, opDeactivate, opFindAll, opFindById, opFindEmail.", $tags="port")
+        Component(service, "clsUserService", "Servicio de aplicación", "Orquesta el caso de uso: valida, aprovisiona en el IdP, persiste y publica eventos. Sin dependencias de framework (salvo @Transactional).", $tags="app")
+    }
+    Boundary(domain, "Dominio") {
+        Component(model, "clsUser · enmRole", "Modelo de dominio", "Reglas de usuario, activación y roles ADMIN, AUTHOR, REVIEWER, STUDENT, TEACHER.", $tags="domain")
+        Component(outrepo, "IUserRepositoryPort", "Puerto de salida", "Persistencia de usuarios.", $tags="port")
+        Component(outidp, "IIdentityProviderPort", "Puerto de salida (SecurityPort)", "Crear, asegurar, actualizar y desactivar cuentas en el proveedor de identidad.", $tags="port")
+        Component(outhash, "IPasswordHashPort", "Puerto de salida", "Hash y comparación de contraseñas.", $tags="port")
+        Component(outevt, "IEventPublisherPort", "Puerto de salida", "Auditoría y avisos hacia mensajería.", $tags="port")
+    }
+    Boundary(infra_out, "Infraestructura · adaptadores de salida") {
+        Component(jpa, "clsUserJpaAdapter", "Spring Data JPA", "Implementa IUserRepositoryPort sobre clsUserEntity.", $tags="adapter")
+        Component(kc, "clsKeycloakAdminAdapter", "RestClient", "Implementa IIdentityProviderPort con client_credentials y la Admin REST API de Keycloak.", $tags="adapter")
+        Component(bcrypt, "clsBCryptAdapter", "spring-security-crypto", "Implementa IPasswordHashPort.", $tags="adapter")
+        Component(rabbit, "clsRabbitAdapter", "RabbitTemplate", "Implementa IEventPublisherPort. Publica JSON en app.events.", $tags="adapter")
+    }
+    Component(cfg, "UserConfiguration · UserBootstrapConfiguration", "Raíz de composición", "Cablea puertos con adaptadores y siembra el primer ADMIN (SABERPRO_ADMIN_*).", $tags="app")
+}
+
+Rel(gw, rest, "REST + X-User-Id", "HTTP", $tags="http")
+Rel(msg, rest, "GET /internal/users/{id}/email", "HTTP", $tags="http")
+Rel(rest, inport, "Invoca", "")
+Rel(exh, rest, "Maneja errores de", "")
+Rel(inport, service, "Implementado por", "")
+Rel(service, model, "Usa", "")
+Rel(service, outrepo, "Usa", "")
+Rel(service, outidp, "Usa", "")
+Rel(service, outhash, "Usa", "")
+Rel(service, outevt, "Usa", "")
+Rel(jpa, outrepo, "Implementa", "")
+Rel(kc, outidp, "Implementa", "")
+Rel(bcrypt, outhash, "Implementa", "")
+Rel(rabbit, outevt, "Implementa", "")
+Rel(cfg, service, "Instancia e inyecta puertos", "")
+Rel(jpa, db, "Lee/escribe", "JPA / JDBC", $tags="jpa")
+Rel(kc, keycloak, "Gestiona usuarios y roles", "REST + Bearer", $tags="http")
+Rel(rabbit, mq, "Publica eventos", "AMQP", $tags="amqp")
+@enduml

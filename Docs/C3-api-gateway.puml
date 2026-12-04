@@ -1,0 +1,38 @@
+@startuml C3-api-gateway
+' =====================================================================
+' Saber Pro - Versión III · Modelo C4 · Nivel 3: Componentes de API Gateway
+' Patrones Keycloak aplicados: autenticación delegada (OIDC/JWT), Gateway Offloading,
+' RBAC por claims de rol y propagación de identidad confiable.
+' =====================================================================
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Saber Pro - Componentes del API Gateway (C3)
+
+AddRelTag("http", $textColor="#2e7d32", $lineColor="#2e7d32")
+AddElementTag("config", $bgColor="#1f7fb5", $fontColor="#ffffff", $borderColor="#14587f")
+
+Container(ui, "UI Web", "HTML + JS", "Cliente del Gateway")
+System_Ext(keycloak, "Keycloak", "IdP OIDC · realm SaberPro · JWKS y token endpoint")
+Container(mcs, "MCUser · MCQuestion · MCReview · MCAudit", "Spring Boot", "Microservicios de negocio (red interna, sin puertos publicados)")
+
+Container_Boundary(gw, "API Gateway · Spring Cloud Gateway (WebFlux) · :8081") {
+    Component(cors, "GatewayCorsConfiguration", "CorsConfigurationSource", "Permite solo el origen UI_ALLOWED_ORIGIN y las cabeceras Authorization / Content-Type en las rutas /api y /auth.", $tags="config")
+    Component(sec, "GatewaySecurityConfiguration", "SecurityWebFilterChain", "Reglas RBAC por ruta y verbo (hasRole / hasAnyRole / denyAll). CSRF deshabilitado (API sin cookies). Todo lo demás exige autenticación.", $tags="config")
+    Component(jwt, "opJwtDecoder", "NimbusReactiveJwtDecoder", "Valida firma con el JWKS de Keycloak (cacheado), expiración y emisor (KEYCLOAK_ISSUER).", $tags="config")
+    Component(roles, "KeycloakRoles", "Utilidad", "Extrae roles de realm_access y resource_access.security, filtrados a ADMIN, AUTHOR, REVIEWER, STUDENT, TEACHER.")
+    Component(ctx, "UserContextGlobalFilter", "GlobalFilter · order -1", "Elimina X-User-Id / X-User-Role enviados por el cliente y los reconstruye desde el JWT validado (sub y primer rol).")
+    Component(routes, "GatewayRoutesConfiguration", "RouteLocator", "Rutas: /auth (token)→Keycloak, /api/users, /api/questions, /api/reviews, GET /api/audit. URIs externalizadas (services.*).", $tags="config")
+}
+
+Rel(ui, cors, "Preflight y llamadas con Bearer JWT", "HTTP", $tags="http")
+Rel(cors, sec, "Solicitud admitida", "", $tags="http")
+Rel(sec, jwt, "Decodifica el token", "")
+Rel(jwt, keycloak, "Descarga claves públicas", "HTTP / JWKS", $tags="http")
+Rel(sec, roles, "Convierte claims en ROLE_*", "")
+Rel(sec, ctx, "Solicitud autenticada y autorizada", "")
+Rel(ctx, roles, "Obtiene el rol principal", "")
+Rel(ctx, routes, "Entrega la solicitud con identidad confiable", "")
+Rel(routes, keycloak, "Proxy de /auth/realms/*/protocol/openid-connect/token", "HTTP", $tags="http")
+Rel(routes, mcs, "Reenvía con X-User-Id y X-User-Role", "REST", $tags="http")
+@enduml

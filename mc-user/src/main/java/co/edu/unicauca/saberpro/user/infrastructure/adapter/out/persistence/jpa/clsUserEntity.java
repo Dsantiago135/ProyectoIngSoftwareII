@@ -15,6 +15,7 @@ import java.util.UUID;
 @Table(name = "users")
 public class clsUserEntity {
     @Id private UUID id;
+    @Column(unique = true) private UUID identityId;
     @Column(nullable = false, unique = true, length = 80) private String username;
     @Column(nullable = false, length = 100) private String passwordHash;
     @Column(nullable = false, length = 254) private String email;
@@ -24,13 +25,14 @@ public class clsUserEntity {
 
     protected clsUserEntity() { }
 
-    public clsUserEntity(UUID prmId, String prmUsername, String prmPasswordHash, String prmEmail,
+    public clsUserEntity(UUID prmId, UUID prmIdentityId, String prmUsername, String prmPasswordHash, String prmEmail,
                          enmRole prmRole, boolean prmActive, Instant prmCreatedAt) {
-        id = prmId; username = prmUsername; passwordHash = prmPasswordHash; email = prmEmail;
+        id = prmId; identityId = prmIdentityId; username = prmUsername; passwordHash = prmPasswordHash; email = prmEmail;
         role = prmRole; active = prmActive; createdAt = prmCreatedAt;
     }
 
     public UUID getId() { return id; }
+    public UUID getIdentityId() { return identityId; }
     public String getUsername() { return username; }
     public String getPasswordHash() { return passwordHash; }
     public String getEmail() { return email; }

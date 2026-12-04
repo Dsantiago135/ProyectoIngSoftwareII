@@ -1,4 +1,5 @@
 import { appConfig } from '../config/appConfig.js';
+import { enmRole } from '../config/enmRole.js';
 
 /** Mantiene el JWT de sesión en sessionStorage y decodifica sus claims de presentación. */
 export class clsAuthSession {
@@ -10,12 +11,20 @@ export class clsAuthSession {
 
   /** Registra el JWT recibido del endpoint público de login. */
   opStart(prmTokenResponse) {
-    const claims = this.opDecodeToken(prmTokenResponse?.token);
-    if (!prmTokenResponse?.token || !claims?.role) throw new Error('El servidor no entregó un token válido.');
-    this.attSession = { token: prmTokenResponse.token, claims, expiresAt: prmTokenResponse.expiresAt };
-    sessionStorage.setItem(appConfig.sessionKey, JSON.stringify(this.attSession));
-    return this.opGetIdentity();
-  }
+  const token = prmTokenResponse?.access_token;
+  const claims = this.opDecodeToken(token);
+  const roles = [
+    ...(claims?.realm_access?.roles || []),
+    ...(claims?.resource_access?.[appConfig.keycloak.clientId]?.roles || [])
+  ];
+  const role = roles.find(r => Object.values(enmRole).includes(r));
+  if (!token || !claims || !role) throw new Error('El servidor no entregó un token válido.');
+  claims.role = role;
+  claims.username = claims.preferred_username;
+  this.attSession = { token, claims };
+  sessionStorage.setItem(appConfig.sessionKey, JSON.stringify(this.attSession));
+  return this.opGetIdentity();
+}
 
   /** Devuelve el token si la sesión sigue vigente. */
   opGetToken() {

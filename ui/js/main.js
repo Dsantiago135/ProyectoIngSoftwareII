@@ -10,6 +10,8 @@ import { clsQuestionsPanel } from './panels/questions/clsQuestionsPanel.js';
 import { clsReviewsPanel } from './panels/reviews/clsReviewsPanel.js';
 import { clsAuditPanel } from './panels/audit/clsAuditPanel.js';
 import { clsQuizzesPanel } from './panels/quizzes/clsQuizzesPanel.js';
+import { appConfig } from './config/appConfig.js';
+import { clsApiError } from './core/clsApiError.js';
 
 /** Arranca sesión, menú, rutas hash y módulos independientes de Saber Pro. */
 class clsApplication {
@@ -37,11 +39,20 @@ class clsApplication {
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true;
       try {
-        const response = await this.attApi.opRequest('/api/auth/login', {
-          method: 'POST',
-          body: { username: data.get('username'), password: data.get('password') }
+        const body = new URLSearchParams({
+          grant_type: 'password',
+          client_id: appConfig.keycloak.clientId,
+          username: data.get('username'),
+          password: data.get('password')
         });
-        this.attSession.opStart(response);
+        const res = await fetch(appConfig.keycloak.tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw new clsApiError(res.status, payload, payload.error_description);
+        this.attSession.opStart(payload);
         this.opShowApplication();
       } catch (apiError) {
         error.textContent = apiError.attStatus === 401 ? 'Usuario o contraseña incorrectos.' : apiError.message;

@@ -1,5 +1,7 @@
 package co.edu.unicauca.saberpro.gateway;
 
+import java.util.List;
+
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -28,11 +30,11 @@ public class UserContextGlobalFilter implements GlobalFilter, Ordered {
                 .map(authentication -> sanitizedExchange.mutate()
                         .request(request -> request.headers(headers -> {
                             headers.set("X-User-Id", authentication.getToken().getSubject());
-                            String role = authentication.getToken().getClaimAsString("role");
-                            if (role != null) {
-                                headers.set("X-User-Role", role);
-                            }
-                        }))
+                            List<String> roles = KeycloakRoles.opRoles(authentication.getToken());
+                            if (!roles.isEmpty()) {
+                            //Si el usuario tienen 2 roles solo se obtiene el primero ordenado por orden alfabéticamente
+                            headers.set("X-User-Role", roles.get(0));
+                            }}))
                         .build())
                 .defaultIfEmpty(sanitizedExchange)
                 .flatMap(prmChain::filter);

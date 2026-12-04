@@ -1,0 +1,41 @@
+{
+  "realm": "SaberPro",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      { "name": "ADMIN" },
+      { "name": "AUTHOR" },
+      { "name": "REVIEWER" },
+      { "name": "STUDENT" },
+      { "name": "TEACHER" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "security",
+      "name": "Saber Pro UI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5500/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5500"
+      ]
+    },
+    {
+      "clientId": "saberpro-admin",
+      "name": "Saber Pro user provisioning",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ]
+}

@@ -4,9 +4,11 @@ services:
       context: .
       dockerfile: api-gateway/Dockerfile
     ports:
-      - "${GATEWAY_PORT:-8080}:8080"
+      - "${GATEWAY_PORT:-8081}:8081"
     environment:
-      MCUSER_JWKS_URI: ${MCUSER_JWKS_URI:-http://mc-user:8080/.well-known/jwks.json}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8080/realms/SaberPro}
+      KEYCLOAK_JWKS_URI: ${KEYCLOAK_JWKS_URI:-http://keycloak:8080/realms/SaberPro/protocol/openid-connect/certs}
+      KEYCLOAK_SERVER_URL: ${KEYCLOAK_SERVER_URL:-http://keycloak:8080}
       UI_ALLOWED_ORIGIN: ${UI_ALLOWED_ORIGIN:-http://localhost:5500}
     depends_on:
       mc-user: { condition: service_started }
@@ -26,13 +28,13 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-saberpro}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-saberpro-dev}
-      JWT_PRIVATE_KEY: /run/secrets/jwt/private.pem
-      JWT_PUBLIC_KEY: /run/secrets/jwt/public.pem
       SABERPRO_ADMIN_USERNAME: ${SABERPRO_ADMIN_USERNAME:-}
       SABERPRO_ADMIN_PASSWORD: ${SABERPRO_ADMIN_PASSWORD:-}
       SABERPRO_ADMIN_EMAIL: ${SABERPRO_ADMIN_EMAIL:-}
-    volumes:
-      - ./infra/keys:/run/secrets/jwt:ro
+      KEYCLOAK_ADMIN_BASE_URL: ${KEYCLOAK_ADMIN_BASE_URL:-http://keycloak:8080}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM:-SaberPro}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-saberpro-admin}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -62,7 +64,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/DB_REVIEW
       DB_USERNAME: mcreview
       DB_PASSWORD: ${MCREVIEW_DB_PASSWORD:-mcreview-dev}
-      MCQUESTION_URL: http://mc-question:8080
+      MCQUESTION_URL: http://mc-question:8083
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-saberpro}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-saberpro-dev}
@@ -95,7 +97,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-saberpro}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-saberpro-dev}
-      MCUSER_URL: http://mc-user:8080
+      MCUSER_URL: http://mc-user:8082
       SMTP_HOST: ${SMTP_HOST:-localhost}
       SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -142,7 +144,6 @@ services:
       timeout: 5s
       retries: 20
     networks: [saberpro-net]
-
 volumes:
   postgres-data:
   rabbitmq-data:
